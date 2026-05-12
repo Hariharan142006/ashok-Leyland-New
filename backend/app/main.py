@@ -114,8 +114,11 @@ def export_analytics(input_data: ExportInput):
 
 @app.get("/download/template")
 def download_template():
+    template_path = os.path.join(os.path.dirname(__file__), "../../example_plant_data.xlsx")
+    if not os.path.exists(template_path):
+        raise HTTPException(status_code=404, detail="Template file not found")
     return StreamingResponse(
-        open("c:/Users/Saravanan.P/OneDrive/Documents/ANTI_GRAVITY/ASHOK_LEYLAND/example_plant_data.xlsx", "rb"), 
+        open(template_path, "rb"), 
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=Ashok_Leyland_Template.xlsx"}
     )

@@ -48,15 +48,37 @@ export default function ExportPage() {
             { data: liveData },
             { responseType: 'blob' }
          );
-         const url = window.URL.createObjectURL(new Blob([response.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+         const blob = new Blob([response.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+         const url = window.URL.createObjectURL(blob);
          const link = document.createElement('a');
          link.href = url;
-         link.setAttribute('download', 'Ashok_Leyland_Executive_Report.xlsx');
+         link.download = 'Ashok_Leyland_Executive_Report.xlsx';
+         link.style.display = 'none';
          document.body.appendChild(link);
          link.click();
-         link.parentNode.removeChild(link);
-      } else {
-         window.location.href = `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/export/${type}`;
+         // Delay cleanup so browser has time to initiate the download
+         setTimeout(() => {
+           document.body.removeChild(link);
+           window.URL.revokeObjectURL(url);
+         }, 1000);
+      } else if (type === 'pdf') {
+         // Use fetch + blob to ensure proper filename (cross-origin window.location loses Content-Disposition)
+         const response = await axios.get(
+            `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/export/pdf`,
+            { responseType: 'blob' }
+         );
+         const blob = new Blob([response.data], { type: "application/pdf" });
+         const url = window.URL.createObjectURL(blob);
+         const link = document.createElement('a');
+         link.href = url;
+         link.download = 'Ashok_Leyland_DSS_Summary.pdf';
+         link.style.display = 'none';
+         document.body.appendChild(link);
+         link.click();
+         setTimeout(() => {
+           document.body.removeChild(link);
+           window.URL.revokeObjectURL(url);
+         }, 1000);
       }
     } catch (error) {
       console.error(`Export ${type} failed`, error);

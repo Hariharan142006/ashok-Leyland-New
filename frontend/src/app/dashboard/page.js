@@ -4,16 +4,17 @@ import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Users, Banknote, Truck, Building2, Search,
   CheckCircle2, AlertCircle, ArrowUpRight, ArrowRight,
-  Zap, Sparkles, Database, Weight, TrendingUp, UploadCloud, Play, FileText, Maximize2, Trophy, BarChart3, Download
+  Zap, Sparkles, Database, Weight, TrendingUp, UploadCloud, Play, FileText, Maximize2, Trophy, BarChart3, Download, MapPin, Info, Factory, Ship, Globe, ShieldCheck, Activity
 } from "lucide-react";
 import {
   Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer
 } from "recharts";
 import { cn } from "@/lib/utils";
+import { STATE_SUITABILITY, CURRENT_PLANTS } from "@/lib/plant_data";
 
 const dataChart = [
   { subject: 'Logistics', A: 120, B: 110, fullMark: 150 },
@@ -65,6 +66,9 @@ export default function DashboardPage() {
   const [features, setFeatures] = useState([]);
   const [selectedFeatures, setSelectedFeatures] = useState([]);
   const [workflowState, setWorkflowState] = useState({ data: false, weights: false, ranking: false });
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [selectedState, setSelectedState] = useState("Tamil Nadu");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const handleLoadSample = async () => {
      try {
@@ -125,91 +129,7 @@ export default function DashboardPage() {
       displayData.forEach((site, index) => { site.rank = index + 1; });
   }
 
-  // ─── Quick Start / Continue Card ─────────────────────────────────
-  const nextStep = !workflowState.data ? {
-    icon: Database,
-    label: "Get Started",
-    title: "Upload Your Dataset",
-    desc: "Add candidate sites to begin the decision analysis workflow.",
-    href: "/dashboard/data",
-    cta: "Upload Data",
-    color: "primary",
-  } : !workflowState.weights ? {
-    icon: Weight,
-    label: "Step 2",
-    title: "Set Your Priorities",
-    desc: "Use the AHP module to weight each criterion by importance.",
-    href: "/dashboard/weights",
-    cta: "Open AHP Weighting",
-    color: "primary",
-  } : !workflowState.ranking ? {
-    icon: TrendingUp,
-    label: "Step 3",
-    title: "Run Ranking Analysis",
-    desc: "TOPSIS & VIKOR will rank all sites using your priorities.",
-    href: "/dashboard/analysis",
-    cta: "Run Analysis",
-    color: "primary",
-  } : null;
-
-  if (mapData.length === 0) {
-     return (
-        <div className="flex flex-col items-center justify-center p-20 text-center space-y-8 pt-24">
-          {/* Animated icon */}
-          <div className="relative">
-            <div className="w-32 h-32 rounded-[2.5rem] bg-primary/10 flex items-center justify-center border border-primary/20"
-              style={{ boxShadow: '0 0 60px rgba(6,182,212,0.15)' }}>
-              <Zap className="w-16 h-16 text-primary" style={{ filter: 'drop-shadow(0 0 15px rgba(6,182,212,0.5))' }} />
-            </div>
-            <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-accent flex items-center justify-center animate-bounce">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-4xl font-black italic uppercase text-foreground tracking-tighter">
-              Welcome to <span className="text-primary">Decision Intelligence</span>
-            </h2>
-            <p className="text-muted-foreground text-sm max-w-lg mx-auto mt-3 leading-relaxed font-bold">
-              Upload your candidate site data to begin AI-powered multi-criteria analysis using AHP, TOPSIS & VIKOR.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4 flex-wrap justify-center">
-            <button
-              onClick={() => router.push('/dashboard/data')}
-              className="btn-next-step"
-            >
-              <Database className="w-5 h-5" />
-              Upload Your Dataset
-              <ArrowRight className="w-5 h-5 stroke-[2.5]" />
-            </button>
-            <button
-              onClick={handleLoadSample}
-              className="btn-soft-secondary px-8 py-5 rounded-[1.5rem] font-black text-sm uppercase tracking-widest"
-            >
-              Load Sample Dataset
-            </button>
-          </div>
-
-          {/* Workflow preview steps */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl w-full mt-4">
-            {[
-              { n: "01", label: "Upload Data", desc: "Add candidate sites" },
-              { n: "02", label: "AHP Weights", desc: "Set priorities" },
-              { n: "03", label: "Run Ranking", desc: "TOPSIS + VIKOR" },
-              { n: "04", label: "Export", desc: "PDF & Excel" },
-            ].map((step, i) => (
-              <div key={i} className="soft-card p-5 text-center opacity-60 hover:opacity-100 transition-opacity">
-                <p className="text-3xl font-black italic text-primary mb-2">{step.n}</p>
-                <p className="text-[10px] font-black uppercase tracking-widest text-foreground">{step.label}</p>
-                <p className="text-[9px] text-muted-foreground font-bold mt-1">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-     );
-  }
+  const selectedStateData = STATE_SUITABILITY[selectedState] || null;
 
   return (
     <div className="space-y-6 selection:bg-primary/20 selection:text-primary pb-20">
@@ -217,7 +137,7 @@ export default function DashboardPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-2">
         <div>
           <h2 className="text-3xl font-black text-foreground tracking-tight flex items-center gap-2">
-            Welcome back, Admin! <span className="text-2xl">👋</span>
+            Decision Intelligence <span className="text-primary tracking-tighter">DSS</span>
           </h2>
           <p className="text-sm font-medium text-muted-foreground mt-1">Strategic insights for smarter plant location decisions.</p>
         </div>
@@ -240,192 +160,234 @@ export default function DashboardPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard icon={Building2} label="Total Locations"  value={mapData.length > 0 ? String(mapData.length).padStart(2,'0') : "0"} trend="Live" color="bg-primary"         delay={0}    />
-        <StatCard icon={Banknote}  label="Estimated Investment"  value="₹84.5 Cr"   trend="Saved 12%"  color="bg-emerald-500"     delay={0.07} />
-        <StatCard icon={Truck}     label="Overall Score"  value="0.89"       trend="↑ 0.04"      color="bg-orange-500"      delay={0.14} />
-        <StatCard icon={CheckCircle2} label="Model Confidence"   value="96.2%"      trend="Stable"     color="bg-violet-500"      delay={0.21} />
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="w-full flex flex-wrap items-center gap-3 select-none pt-2">
-         <button
-            onClick={() => setSelectedFeatures([])}
-            className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${selectedFeatures.length === 0 ? "bg-primary text-white shadow-md shadow-primary/20" : "bg-card text-muted-foreground border border-border hover:bg-secondary"}`}
-         >
-            Overall Hybrid Synergy
-         </button>
-         {filteredFeatures.map(f => {
-            const isSelected = selectedFeatures.includes(f);
-            return (
-              <button
-                 key={f}
-                 onClick={() => {
-                    if (isSelected) setSelectedFeatures(selectedFeatures.filter(item => item !== f));
-                    else setSelectedFeatures([...selectedFeatures, f]);
-                 }}
-                 className={`px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.1em] transition-all ${isSelected ? "bg-primary text-white shadow-md shadow-primary/20" : "bg-card text-muted-foreground border border-border hover:bg-secondary"}`}
-              >
-                 {f}
-              </button>
-            );
-         })}
+        <StatCard icon={Building2} label="Candidate Sites"  value={mapData.length > 0 ? String(mapData.length).padStart(2,'0') : "0"} trend="Live" color="bg-primary"         delay={0}    />
+        <StatCard icon={Factory}  label="Current Plants"  value={String(CURRENT_PLANTS.length).padStart(2,'0')}   trend="Operational"  color="bg-emerald-500"     delay={0.07} />
+        <StatCard icon={Globe}     label="Strategic Zones"  value={Object.keys(STATE_SUITABILITY).length}       trend="Mapped"      color="bg-orange-500"      delay={0.14} />
+        <StatCard icon={ShieldCheck} label="Confidence Index"   value="96.2%"      trend="Stable"     color="bg-violet-500"      delay={0.21} />
       </div>
 
       {/* Main Analysis Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          {/* Map Card */}
-          <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm flex flex-col h-full">
-            <div className="p-5 flex items-center justify-between border-b border-border/50">
-               <div>
-                  <h3 className="text-lg font-black text-foreground tracking-tight">Geospatial Intelligence</h3>
-                  <p className="text-[10px] font-medium text-muted-foreground mt-0.5">Live Optimization Matrix</p>
-               </div>
-               <div className="flex items-center gap-3">
-                  <div className="flex bg-secondary rounded-lg p-1">
-                     <button className="px-3 py-1 rounded-md bg-primary text-white text-[10px] font-black tracking-widest shadow-sm">Cyber Dark</button>
-                     <button className="px-3 py-1 rounded-md text-muted-foreground hover:text-foreground text-[10px] font-black tracking-widest transition-colors">Satellite</button>
-                  </div>
-                  <button className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
-                     <Maximize2 className="w-4 h-4" />
-                  </button>
-               </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* State Explorer Sidebar */}
+        <div className="lg:col-span-3 space-y-6">
+          <div className="bg-card border border-border rounded-3xl p-6 shadow-sm flex flex-col gap-6">
+            <div>
+              <h3 className="text-sm font-black text-foreground uppercase tracking-widest flex items-center gap-2 mb-4">
+                <MapPin className="w-4 h-4 text-primary" /> State Explorer
+              </h3>
+              
+              {/* Search Bar */}
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                <input 
+                  type="text"
+                  placeholder="Search states..."
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-secondary/50 border border-border rounded-xl py-2 pl-9 pr-4 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-primary/10">
+                {Object.keys(STATE_SUITABILITY)
+                  .filter(state => state.toLowerCase().includes((searchQuery || "").toLowerCase()))
+                  .map((state) => (
+                    <button
+                      key={state}
+                      onClick={() => {
+                        setSelectedState(state);
+                        setSelectedLocation(null);
+                      }}
+                      className={cn(
+                        "text-left px-4 py-3 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all",
+                        selectedState === state 
+                          ? "bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]" 
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      {state}
+                    </button>
+                  ))}
+              </div>
             </div>
-            <div className="w-full h-[450px] relative bg-[#0B1121]">
-               <GeospatialMap data={displayData} />
-               <div className="absolute bottom-6 left-6 bg-background/90 backdrop-blur-md border border-border p-3 rounded-xl flex flex-col gap-2 shadow-lg">
-                  <div className="flex items-center gap-2">
-                     <span className="w-2.5 h-2.5 rounded-full bg-primary" style={{boxShadow: '0 0 8px var(--glow-cyan)'}}></span>
-                     <span className="text-[10px] font-medium text-foreground">High Potential</span>
+
+            <AnimatePresence mode="wait">
+              {selectedStateData && (
+                <motion.div
+                  key={selectedState}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-4 pt-4 border-t border-border"
+                >
+                  <div className="bg-primary/5 rounded-2xl p-4 border border-primary/10">
+                    <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">Suitable For</p>
+                    <p className="text-xs font-bold text-foreground leading-relaxed">{selectedStateData.suitableFor}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                     <span className="w-2.5 h-2.5 rounded-full bg-primary/40"></span>
-                     <span className="text-[10px] font-medium text-muted-foreground">Moderate Potential</span>
+                  
+                  <div>
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-2">Key Features</p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedStateData.features.map((f, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-full bg-secondary border border-border text-[9px] font-black text-foreground">
+                          {f}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-               </div>
-            </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-2">Strategic Rationale</p>
+                    {selectedStateData.reasons.map((r, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
+                        <p className="text-[10px] text-muted-foreground font-medium italic">{r}</p>
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* Right column: Radar Chart */}
-        <div className="space-y-6">
-          <div className="bg-card border border-border rounded-2xl p-6 h-full flex flex-col shadow-sm">
-            <h3 className="text-lg font-black text-foreground tracking-tight mb-2">Criteria Strength</h3>
-            <div className="flex-1 min-h-[260px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="75%" data={dataChart}>
-                  <PolarGrid stroke="var(--border)" strokeOpacity={0.4} />
-                  <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontWeight: 900 }} />
-                  <Radar
-                    name="Candidate"
-                    dataKey="A"
-                    stroke="var(--primary)"
-                    fill="var(--primary)"
-                    fillOpacity={0.2}
-                  />
-                </RadarChart>
-              </ResponsiveContainer>
+        {/* Map and Detail Panel */}
+        <div className="lg:col-span-9 flex flex-col gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            {/* Map Card */}
+            <div className="xl:col-span-2 bg-card border border-border rounded-3xl overflow-hidden shadow-sm flex flex-col h-[600px] relative">
+              <GeospatialMap 
+                data={displayData} 
+                onSelectLocation={(loc) => {
+                  setSelectedLocation(loc);
+                  if (loc.state) setSelectedState(loc.state);
+                }}
+                selectedId={selectedLocation?.id || selectedLocation?.Site}
+              />
             </div>
-            <div className="mt-4 space-y-3">
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-primary/5 border border-primary/10">
-                <AlertCircle className="w-4 h-4 text-primary mt-0.5" />
-                <div>
-                  <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">Key Insight</p>
-                  <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">Logistics and Scale factors have higher influence on the final decision.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/10">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5" />
-                <div>
-                  <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">Strategic Advantage</p>
-                  <p className="text-[10px] text-muted-foreground font-medium leading-relaxed">Northern regions show strong potential based on current evaluation.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Bottom Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-         {/* Analysis Progress */}
-         <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h3 className="text-sm font-black text-foreground tracking-tight mb-6">Analysis Progress</h3>
-            <div className="relative flex justify-between items-center px-2">
-               <div className="absolute left-6 right-6 top-4 h-0.5 bg-secondary -z-10"></div>
-               {[
-                 { step: 1, label: "Upload Data", status: workflowState.data ? 'done' : 'current' },
-                 { step: 2, label: "AHP Weights", status: workflowState.weights ? 'done' : workflowState.data ? 'current' : 'pending' },
-                 { step: 3, label: "Ranking",     status: workflowState.ranking ? 'done' : workflowState.weights ? 'current' : 'pending' },
-                 { step: 4, label: "Export Results",status: 'pending' },
-               ].map((s, i) => (
-                  <div key={i} className="flex flex-col items-center gap-2">
-                     <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black transition-colors ${
-                        s.status === 'done' ? 'bg-primary text-white shadow-lg' :
-                        s.status === 'current' ? 'bg-primary/20 text-primary border-2 border-primary' :
-                        'bg-secondary text-muted-foreground'
-                     }`}>
-                        {s.status === 'done' ? <CheckCircle2 className="w-4 h-4" /> : s.step}
-                     </div>
-                     <div className="text-center">
-                        <p className="text-[9px] font-black text-foreground">{s.label}</p>
-                        <p className="text-[8px] font-bold text-muted-foreground uppercase">{s.status === 'done' ? 'Completed' : s.status}</p>
-                     </div>
-                  </div>
-               ))}
-            </div>
-         </div>
+            {/* Selection Detail Card */}
+            <div className="xl:col-span-1 bg-card border border-border rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+              <AnimatePresence mode="wait">
+                {selectedLocation ? (
+                  <motion.div
+                    key={selectedLocation.id || selectedLocation.Site}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -20 }}
+                    className="space-y-6"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className={cn(
+                        "w-12 h-12 rounded-2xl flex items-center justify-center",
+                        selectedLocation.lat ? "bg-blue-500/10 text-blue-500" : "bg-primary/10 text-primary"
+                      )}>
+                        {selectedLocation.lat ? <Building2 className="w-6 h-6" /> : <MapPin className="w-6 h-6" />}
+                      </div>
+                      <span className={cn(
+                        "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest",
+                        selectedLocation.lat ? "bg-blue-500 text-white" : "bg-primary text-white"
+                      )}>
+                        {selectedLocation.lat ? "Current Plant" : "Candidate Site"}
+                      </span>
+                    </div>
 
-         {/* Top Ranked Location */}
-         <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex flex-col justify-between relative overflow-hidden group">
-            <div className="flex items-center gap-2 mb-2">
-               <Trophy className="w-4 h-4 text-primary" />
-               <h3 className="text-sm font-black text-foreground tracking-tight">Top Ranked Location</h3>
-            </div>
-            <div className="flex items-end justify-between z-10">
-               <div>
-                  <h4 className="text-2xl font-black text-primary tracking-tight">{displayData[0]?.name || displayData[0]?.Site || "—"}</h4>
-                  <div className="flex gap-4 mt-2">
-                     <div>
-                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Overall Score</p>
-                        <p className="text-sm font-black text-foreground">
-                           {displayData[0] ? (selectedFeatures.length === 0 ? displayData[0].hybrid?.toFixed(3) : displayData[0].customScore?.toFixed(3)) : "—"}
+                    <div>
+                      <h3 className="text-2xl font-black text-foreground tracking-tighter leading-tight uppercase italic">
+                        {selectedLocation.name || selectedLocation.Site}
+                      </h3>
+                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mt-1">
+                        {selectedLocation.location || "Potential Hub"} • {selectedLocation.state}
+                      </p>
+                    </div>
+
+                    {selectedLocation.description && (
+                      <p className="text-xs text-muted-foreground font-medium leading-relaxed italic border-l-2 border-primary/20 pl-4 py-1">
+                        "{selectedLocation.description}"
+                      </p>
+                    )}
+
+                    <div className="space-y-4">
+                      {selectedLocation.stats ? (
+                        <div>
+                          <p className="text-[10px] font-black text-foreground uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+                            <span className="w-3 h-3 text-primary"><Activity className="w-full h-full" /></span> Performance Metrics
+                          </p>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-secondary/40 p-3 rounded-xl border border-border">
+                              <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mb-1">Vendor Saturation</p>
+                              <p className="text-xs font-black text-foreground">{(selectedLocation.stats.vendorBase * 100).toFixed(0)}%</p>
+                            </div>
+                            <div className="bg-secondary/40 p-3 rounded-xl border border-border">
+                              <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mb-1">Skill Index</p>
+                              <p className="text-xs font-black text-foreground">{(selectedLocation.stats.manpower * 100).toFixed(0)}%</p>
+                            </div>
+                            <div className="bg-secondary/40 p-3 rounded-xl border border-border">
+                              <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mb-1">Capex Index</p>
+                              <p className="text-xs font-black text-foreground">{selectedLocation.stats.capex} Cr</p>
+                            </div>
+                            <div className="bg-secondary/40 p-3 rounded-xl border border-border">
+                              <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mb-1">Scale Potential</p>
+                              <p className="text-xs font-black text-foreground">{selectedLocation.stats.economiesOfScale}/10</p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-[10px] font-black text-foreground uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+                            <span className="w-3 h-3 text-primary"><Info className="w-full h-full" /></span> Key Intelligence
+                          </p>
+                          <div className="grid grid-cols-1 gap-2">
+                            {(selectedLocation.features || [selectedLocation["Govt Norms/Tax SOPs"], selectedLocation["Logistics Cost"]]).map((f, i) => (
+                              <div key={i} className="bg-secondary/50 p-3 rounded-xl border border-border flex items-center gap-3">
+                                <div className="w-6 h-6 rounded-lg bg-background flex items-center justify-center">
+                                  {i === 0 ? <Ship className="w-3 h-3 text-blue-400" /> : <Truck className="w-3 h-3 text-emerald-400" />}
+                                </div>
+                                <span className="text-[10px] font-black text-foreground uppercase tracking-widest">{f}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="bg-primary/5 rounded-2xl p-4 border border-primary/10">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[9px] font-black text-primary uppercase tracking-widest">Recommended Output</span>
+                          <Sparkles className="w-3 h-3 text-primary" />
+                        </div>
+                        <p className="text-sm font-black text-foreground italic">
+                          {selectedLocation.suitability || "High-Capacity SCV & LCV Manufacturing"}
                         </p>
-                     </div>
-                     <div>
-                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Confidence</p>
-                        <p className="text-sm font-black text-foreground">96.2%</p>
-                     </div>
-                  </div>
-               </div>
-               <div className="bg-emerald-500/10 text-emerald-500 px-3 py-1 rounded-full text-[10px] font-black flex items-center gap-1">
-                  Rank #1
-               </div>
-            </div>
-            <div className="absolute right-0 bottom-0 opacity-20 group-hover:opacity-40 transition-opacity">
-               <BarChart3 className="w-24 h-24 text-primary -mb-4 -mr-4" />
-            </div>
-         </div>
+                      </div>
+                    </div>
 
-         {/* Quick Actions */}
-         <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h3 className="text-sm font-black text-foreground tracking-tight mb-4">Quick Actions</h3>
-            <div className="grid grid-cols-3 gap-3 h-full">
-               <button onClick={() => router.push('/dashboard/analysis')} className="bg-secondary/50 hover:bg-secondary rounded-xl flex flex-col items-center justify-center gap-2 p-3 transition-colors border border-transparent hover:border-border">
-                  <Play className="w-5 h-5 text-primary" />
-                  <span className="text-[9px] font-black text-foreground">Run Analysis</span>
-               </button>
-               <button onClick={() => router.push('/dashboard/optimization')} className="bg-secondary/50 hover:bg-secondary rounded-xl flex flex-col items-center justify-center gap-2 p-3 transition-colors border border-transparent hover:border-emerald-500/20">
-                  <FileText className="w-5 h-5 text-emerald-500" />
-                  <span className="text-[9px] font-black text-foreground">View Report</span>
-               </button>
-               <button onClick={() => router.push('/dashboard/export')} className="bg-secondary/50 hover:bg-secondary rounded-xl flex flex-col items-center justify-center gap-2 p-3 transition-colors border border-transparent hover:border-violet-500/20">
-                  <Download className="w-5 h-5 text-violet-500" />
-                  <span className="text-[9px] font-black text-foreground">Export Data</span>
-               </button>
+                    <button 
+                      onClick={() => {
+                        const path = selectedLocation.lat ? '/dashboard/optimization' : '/dashboard/analysis';
+                        const id = selectedLocation.id || selectedLocation.Site;
+                        router.push(`${path}?plantId=${id}`);
+                      }}
+                      className="w-full bg-foreground text-background py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.3em] hover:bg-primary hover:text-white transition-all shadow-xl"
+                    >
+                      Deep Analysis Report
+                    </button>
+                  </motion.div>
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center text-center space-y-4 opacity-50">
+                    <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center">
+                      <Search className="w-8 h-8 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-foreground uppercase tracking-widest">Select a Location</p>
+                      <p className="text-[9px] text-muted-foreground font-bold max-w-[150px] mx-auto mt-1">Click on map markers or state explorer to view details</p>
+                    </div>
+                  </div>
+                )}
+              </AnimatePresence>
             </div>
-         </div>
+          </div>
+        </div>
       </div>
+
     </div>
   );
 }

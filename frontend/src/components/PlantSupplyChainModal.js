@@ -16,13 +16,17 @@ import {
 } from "lucide-react";
 
 // Mock data generator for plant supply chain
-const generateMockData = (plantName) => {
+const generateMockData = (plant) => {
+  const plantName = plant.name || "";
   const isSouth = plantName.toLowerCase().includes("ennore") || plantName.toLowerCase().includes("hosur") || plantName.toLowerCase().includes("oragadam") || plantName.toLowerCase().includes("tn");
+  
+  const stats = plant.stats || {};
+  const vendorBase = stats.vendorBase ? Math.floor(stats.vendorBase * 150) : Math.floor(Math.random() * 40) + 120;
   
   return {
     vendors: {
-      tier1: Math.floor(Math.random() * 40) + 120,
-      tier2: Math.floor(Math.random() * 200) + 500,
+      tier1: vendorBase,
+      tier2: Math.floor(vendorBase * 4.2),
       importDependency: isSouth ? "12%" : "8%",
       primaryHubs: isSouth ? ["Chennai Cluster", "Coimbatore", "Bangalore"] : ["NCR Region", "Pune", "Ahmedabad"]
     },
@@ -46,7 +50,7 @@ export default function PlantSupplyChainModal({ plant, onClose }) {
 
   useEffect(() => {
     if (plant) {
-      setData(generateMockData(plant.name));
+      setData(generateMockData(plant));
     }
   }, [plant]);
 

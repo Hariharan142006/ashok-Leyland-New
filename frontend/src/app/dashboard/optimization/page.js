@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Calculator, 
   MapPin, 
@@ -11,13 +11,24 @@ import {
   CheckCircle,
   BarChart2,
   TrendingDown,
-  Building
+  Building,
+  DollarSign,
+  Users,
+  Settings,
+  Scale,
+  ShieldCheck,
+  Zap
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useSearchParams } from "next/navigation";
 import axios from "axios";
 import { cn } from "@/lib/utils";
+import { CURRENT_PLANTS } from "@/lib/plant_data";
 
 export default function OptimizationPage() {
+  const searchParams = useSearchParams();
+  const plantId = searchParams.get("plantId");
+  
   const [sites, setSites] = useState(["Oragadam", "Pune", "Hosur"]);
   const [demands, setDemands] = useState({ "North": 500, "South": 800, "West": 400 });
   const [capacities, setCapacities] = useState({ "Oragadam": 1000, "Pune": 1000, "Hosur": 1000 });
@@ -29,6 +40,25 @@ export default function OptimizationPage() {
 
   const [results, setResults] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedPlant, setSelectedPlant] = useState(null);
+
+  useEffect(() => {
+    if (plantId) {
+      const plant = CURRENT_PLANTS.find(p => p.id === plantId || p.name === plantId);
+      if (plant) {
+        setSelectedPlant(plant);
+        // Add the selected plant to the simulation if not present
+        if (!sites.includes(plant.name)) {
+          setSites(prev => [plant.name, ...prev.filter(s => s !== plant.name)]);
+          setCapacities(prev => ({ ...prev, [plant.name]: 1200 }));
+          setCosts(prev => ({
+            ...prev,
+            [plant.name]: { "North": 40, "South": 20, "West": 30 }
+          }));
+        }
+      }
+    }
+  }, [plantId]);
 
   const runOptimization = async () => {
     setIsLoading(true);
@@ -67,6 +97,89 @@ export default function OptimizationPage() {
           {isLoading ? "Analyzing Model..." : "Run Optimization Engine"}
         </button>
       </header>
+
+      {/* Plant Intel Section */}
+      <AnimatePresence>
+        {selectedPlant && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="grid grid-cols-1 lg:grid-cols-4 gap-6"
+          >
+            <div className="lg:col-span-1 bg-gradient-to-br from-blue-600 to-indigo-800 rounded-[2.5rem] p-8 text-white shadow-2xl relative overflow-hidden">
+              <div className="relative z-10">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-60 mb-2">Build Intelligence</p>
+                <h2 className="text-3xl font-black uppercase italic tracking-tighter mb-6">{selectedPlant.name}</h2>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-50 mb-1">Total Build Cost (Capex)</p>
+                    <p className="text-4xl font-black tracking-tighter">₹{selectedPlant.stats?.capex || 450} Cr</p>
+                  </div>
+                  <div className="pt-4 border-t border-white/10">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-50 mb-1">Specialization</p>
+                    <p className="text-sm font-bold italic">{selectedPlant.type}</p>
+                  </div>
+                </div>
+              </div>
+              <Building className="absolute -bottom-10 -right-10 w-48 h-48 opacity-10 rotate-12" />
+            </div>
+
+            <div className="lg:col-span-3 soft-card p-8 grid grid-cols-2 md:grid-cols-3 gap-6 relative overflow-hidden">
+               <div className="absolute top-0 right-0 p-4 opacity-5">
+                  <Settings className="w-24 h-24 animate-[spin_10s_linear_infinite]" />
+               </div>
+               
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-primary mb-2">
+                     <Users className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Vendor Base</p>
+                  </div>
+                  <p className="text-xl font-black">{((selectedPlant.stats?.vendorBase || 0.8) * 100).toFixed(0)}% <span className="text-[10px] text-muted-foreground uppercase">Saturation</span></p>
+               </div>
+
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-emerald-500 mb-2">
+                     <Zap className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Manpower Availability</p>
+                  </div>
+                  <p className="text-xl font-black">{((selectedPlant.stats?.manpower || 0.85) * 100).toFixed(0)}% <span className="text-[10px] text-muted-foreground uppercase">Skill Index</span></p>
+               </div>
+
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-orange-500 mb-2">
+                     <ShieldCheck className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Govt Regulations</p>
+                  </div>
+                  <p className="text-xl font-black text-foreground">{selectedPlant.stats?.govtNorms || "Standard SOP"}</p>
+               </div>
+
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-blue-500 mb-2">
+                     <Truck className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Logistics Cost</p>
+                  </div>
+                  <p className="text-xl font-black">0.{(selectedPlant.stats?.logisticsCost || 0.88).toString().split('.')[1]} <span className="text-[10px] text-muted-foreground uppercase">Efficiency</span></p>
+               </div>
+
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-violet-500 mb-2">
+                     <Scale className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Economies of Scale</p>
+                  </div>
+                  <p className="text-xl font-black">{selectedPlant.stats?.economiesOfScale || 8}/10 <span className="text-[10px] text-muted-foreground uppercase">Potential</span></p>
+               </div>
+
+               <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-rose-500 mb-2">
+                     <BarChart2 className="w-4 h-4" />
+                     <p className="text-[10px] font-black uppercase tracking-widest">Production Capacity</p>
+                  </div>
+                  <p className="text-xl font-black">1.2M <span className="text-[10px] text-muted-foreground uppercase">Units/Yr</span></p>
+               </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         {/* Input Controls */}

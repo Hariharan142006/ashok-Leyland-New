@@ -1,8 +1,9 @@
 "use client";
 
 import { useJsApiLoader, GoogleMap, OverlayView } from '@react-google-maps/api';
-import { Trophy, ArrowUpRight, Maximize2, Minimize2, Layers } from 'lucide-react';
+import { Trophy, ArrowUpRight, Maximize2, Minimize2, Layers, Building2, MapPin } from 'lucide-react';
 import { useMemo, useState, useCallback, useEffect } from 'react';
+import { CURRENT_PLANTS } from '@/lib/plant_data';
 
 // Extremely intense deeply stylized tech dark-mode array for Google Maps
 const darkStyle = [
@@ -31,7 +32,7 @@ const darkStyle = [
   { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#27272a" }] },
 ];
 
-export default function GeospatialMap({ data }) {
+export default function GeospatialMap({ data, onSelectLocation, selectedId }) {
    const { isLoaded } = useJsApiLoader({
      id: 'google-map-script',
      googleMapsApiKey: "AIzaSyBEJljU8O2JQ2R2s6yh_or3xr9XCTCT72M"
@@ -49,7 +50,7 @@ export default function GeospatialMap({ data }) {
       setMapRef(null);
    }, []);
 
-   // Calculate rough center of the dataset
+   // Calculate rough center of the dataset or default to India center
    const avgLat = data && data.length > 0 ? data.reduce((sum, item) => sum + parseFloat(item.Latitude || 0), 0) / data.length : 21.1458;
    const avgLng = data && data.length > 0 ? data.reduce((sum, item) => sum + parseFloat(item.Longitude || 0), 0) / data.length : 79.0882;
 
@@ -66,10 +67,18 @@ export default function GeospatialMap({ data }) {
 
    const handleFullscreenToggle = () => {
       const container = document.getElementById('geo-map-wrapper');
+      if (!container) return;
       if (!document.fullscreenElement) {
-         if (container) container.requestFullscreen().catch(e => console.error(e));
+         container.requestFullscreen().catch(e => console.error(e));
       } else {
          if (document.exitFullscreen) document.exitFullscreen();
+      }
+   };
+
+   const focusOnLocation = (lat, lng) => {
+      if (mapRef) {
+         mapRef.panTo({ lat: parseFloat(lat), lng: parseFloat(lng) });
+         mapRef.setZoom(12);
       }
    };
    
@@ -128,93 +137,87 @@ export default function GeospatialMap({ data }) {
                zoomControl: false, 
                mapTypeControl: false,
                streetViewControl: false,
-               tilt: 45, // Enables 3D buildings in compatible cities when zoomed
+               tilt: 45, 
             }}
          >
+            {/* Render Current Plants */}
+            {CURRENT_PLANTS.map((plant) => (
+               <OverlayView
+                  key={plant.id}
+                  position={{ lat: plant.lat, lng: plant.lng }}
+                  mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
+                  getPixelPositionOffset={(width, height) => ({ x: -(width / 2), y: -(height / 2) })}
+               >
+                  <div 
+                    className="group relative cursor-pointer"
+                    onClick={() => {
+                        focusOnLocation(plant.lat, plant.lng);
+                        if (onSelectLocation) onSelectLocation(plant);
+                    }}
+                  >
+                     <div className="relative flex items-center justify-center w-10 h-10">
+                        <div className="absolute inset-0 rounded-full bg-blue-500/30 animate-ping opacity-75"></div>
+                        <div className={`relative flex items-center justify-center w-8 h-8 bg-white rounded-full shadow-[0_0_15px_rgba(59,130,246,0.8)] z-10 border-2 ${selectedId === plant.id ? 'border-blue-500 scale-125' : 'border-blue-200'} transition-all duration-300 group-hover:scale-110`}>
+                           <Building2 className="w-4 h-4 text-blue-600" />
+                        </div>
+                     </div>
+                  </div>
+               </OverlayView>
+            ))}
+
+            {/* Render Candidate Sites */}
             {data && data.map((site, index) => {
                if (!site.Latitude || !site.Longitude) return null;
                const isTop = site.rank === 1;
+               const isSelected = selectedId === (site.id || `site-${index}`);
                
                return (
                   <OverlayView
                      key={site.id || index}
                      position={{ lat: parseFloat(site.Latitude), lng: parseFloat(site.Longitude) }}
                      mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
-                     // Shift the DOM element up and left so the origin anchor points to the exact city coordinate
-                     getPixelPositionOffset={(width, height) => ({
-                         x: -(width / 2),
-                         y: -(height + 5)
-                     })}
+                     getPixelPositionOffset={(width, height) => ({ x: -(width / 2), y: -(height / 2) })}
                   >
-                     <div className="group relative -translate-y-[10px] cursor-crosshair">
-                        
-                        {/* Interactive Data Point Locator */}
-                        <div 
-                           className="relative flex items-center justify-center w-6 h-6 transition-transform duration-300 group-hover:scale-150"
-                           onClick={(e) => {
-                               e.stopPropagation();
-                               if (mapRef) {
-                                  mapRef.panTo({ lat: parseFloat(site.Latitude), lng: parseFloat(site.Longitude) });
-                                  mapRef.setZoom(16); // Aggressive street-level zoom dive
-                                  setMapType('hybrid'); // Instantly swap to high-res photography on dive
-                               }
-                           }}
-                        >
+                     <div 
+                        className="group relative cursor-crosshair"
+                        onClick={() => {
+                           focusOnLocation(site.Latitude, site.Longitude);
+                           if (onSelectLocation) onSelectLocation(site);
+                        }}
+                     >
+                        <div className={`relative flex items-center justify-center w-6 h-6 transition-transform duration-300 ${isSelected ? 'scale-150' : 'group-hover:scale-125'}`}>
                            {isTop ? (
-                              <>
-                                <div className="absolute inset-0 rounded-full bg-blue-500/40 animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
-                                <div className="absolute inset-[-10px] rounded-full border border-blue-500/30 animate-[spin_4s_linear_infinite] border-dashed pointer-events-none"></div>
-                                <div className="relative flex w-3 h-3 bg-blue-500 rounded-full shadow-[0_0_15px_rgba(59,130,246,1)] z-10"></div>
-                              </>
+                               <>
+                                 <div className="absolute inset-0 rounded-full bg-amber-500/40 animate-[ping_1.5s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
+                                 <div className="relative flex w-3 h-3 bg-amber-500 rounded-full shadow-[0_0_15px_rgba(245,158,11,1)] z-10"></div>
+                               </>
                            ) : (
-                              <div className="relative flex w-2 h-2 bg-gray-500 rounded-full shadow-lg z-10 transition-colors group-hover:bg-white border border-gray-400"></div>
+                               <div className={`relative flex w-2 h-2 ${isSelected ? 'bg-blue-500' : 'bg-gray-500'} rounded-full shadow-lg z-10 transition-colors group-hover:bg-white border border-gray-400`}></div>
                            )}
                         </div>
-
-                        {/* Hover Overlay Box */}
-                        <div className="absolute opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-300 bottom-full left-1/2 -translate-x-1/2 mb-4 w-[260px] z-[1000] -translate-y-2 group-hover:-translate-y-4">
-                           <div className="p-[1px] bg-gradient-to-b from-white/20 to-transparent rounded-[24px] shadow-2xl backdrop-blur-3xl overflow-hidden relative group-hover:backdrop-blur-3xl">
-                              <div className="absolute inset-0 bg-[#0a0a0a]/90" />
-                              <div className="relative p-5 text-white">
-                                 <div className="flex items-center justify-between mb-5 border-b border-white/5 pb-4 gap-6">
-                                    <h4 className="font-black text-[13px] uppercase tracking-widest leading-none drop-shadow-md">{site.Site || site.name}</h4>
-                                    {isTop && <Trophy className="w-5 h-5 text-blue-500 shrink-0 filter drop-shadow-[0_0_5px_rgba(59,130,246,0.6)]" />}
-                                 </div>
-                                 <div className="space-y-4 mb-5">
-                                    <div className="flex justify-between items-center gap-6">
-                                       <span className="text-gray-500 uppercase font-black text-[9px] tracking-[0.15em]">Govt. Regulations</span>
-                                       <span className="font-black text-[11px] text-blue-400 text-right">{site["Govt Norms/Tax SOPs"] || "Standard"}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-6">
-                                       <span className="text-gray-500 uppercase font-black text-[9px] tracking-[0.15em]">Logistics Impact</span>
-                                       <span className="font-black text-[11px] text-emerald-400">{site["Logistics Cost"] || "Optimal"}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-6">
-                                       <span className="text-gray-500 uppercase font-black text-[9px] tracking-[0.15em]">Economies Scale</span>
-                                       <span className="font-black text-[11px] text-white">{site["Economies of Scale"] || "N/A"}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-6">
-                                       <span className="text-gray-500 uppercase font-black text-[9px] tracking-[0.15em]">Scale Potential</span>
-                                       <span className="font-black text-[11px] text-amber-400">{site["Vendor Base"] || "Sub-Optimal"}</span>
-                                    </div>
-                                 </div>
-                                 
-                                 <div className={`p-4 rounded-xl border ${isTop ? 'bg-blue-500/10 border-blue-500/30 shadow-inner' : 'bg-white/5 border-white/5'} flex items-center justify-between`}>
-                                    <span className={`text-[9px] font-black uppercase tracking-widest ${isTop ? 'text-blue-500' : 'text-gray-500'}`}>Current Standing</span>
-                                    <div className="flex items-end gap-1 font-black italic">
-                                       <span className="text-[10px] text-gray-500 uppercase tracking-widest leading-tight">Rank Tracker</span>
-                                       <span className={`text-xl leading-none tracking-tighter ${isTop ? 'text-blue-500 filter drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]' : 'text-gray-300'}`}>{site.rank || '?'}</span>
-                                    </div>
-                                 </div>
-                              </div>
-                           </div>
-                        </div>
-
                      </div>
                   </OverlayView>
                );
             })}
          </GoogleMap>
+
+         {/* Legend Overlay */}
+         <div className="absolute bottom-6 right-6 z-[400] bg-black/60 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex flex-col gap-3 shadow-2xl">
+            <div className="flex items-center gap-3">
+               <div className="w-4 h-4 rounded-full bg-white flex items-center justify-center border border-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]">
+                  <Building2 className="w-2.5 h-2.5 text-blue-600" />
+               </div>
+               <span className="text-[9px] font-black uppercase tracking-widest text-white">Current Plant</span>
+            </div>
+            <div className="flex items-center gap-3">
+               <span className="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]"></span>
+               <span className="text-[9px] font-black uppercase tracking-widest text-white">Top Recommendation</span>
+            </div>
+            <div className="flex items-center gap-3">
+               <span className="w-2 h-2 rounded-full bg-gray-500 border border-gray-400"></span>
+               <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">Candidate Site</span>
+            </div>
+         </div>
       </div>
    );
 }

@@ -128,7 +128,7 @@ export default function DataManagement() {
             onChange={handleFileUpload}
           />
           <a
-            href=`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/download/template`
+            href={`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/download/template`}
             className="btn-soft-secondary text-[10px] no-underline"
           >
             <TableIcon className="w-4 h-4" />
